@@ -23,6 +23,8 @@ class LLMProvider:
     # capability (e.g. MiniMax M3 supports vision but M2.7 is text-only). The
     # provider-level extra_config holds the default (default_model) capability.
     model_vision_overrides: dict[str, bool] = field(default_factory=dict)
+    # Extra fields specific to a selected model, such as its adapter and reasoning contract.
+    model_config_overrides: dict[str, dict] = field(default_factory=dict)
     # Per-model extra_config keys to leave out for models whose API rejects
     # them (e.g. Claude Sonnet 5.5 rejects budget_tokens and thinking disabled).
     model_omitted_config: dict[str, tuple[str, ...]] = field(default_factory=dict)
@@ -44,6 +46,7 @@ class LLMProvider:
         config = dict(self.extra_config)
         if model_name in self.model_vision_overrides:
             config["supports_vision"] = self.model_vision_overrides[model_name]
+        config.update(self.model_config_overrides.get(model_name, {}))
         for key in self.model_omitted_config.get(model_name, ()):
             config.pop(key, None)
         return config
@@ -119,6 +122,22 @@ def with_thinking_support(provider: LLMProvider, supports_thinking: bool) -> LLM
     else:
         extra_config = {**provider.extra_config, "supports_thinking": False}
     return replace(provider, extra_config=extra_config)
+
+
+_MINIMAX_M4_CONFIG = {
+    "use": "deerflow.models.patched_minimax:PatchedChatMiniMax",
+    "context_window": 1_000_000,
+    "reasoning": {
+        "thinking": "required",
+        "dialect": "none",
+        "history": "preserve",
+        "effort": {
+            "values": ["low", "medium", "high", "xhigh", "max"],
+            "default": "max",
+            "aliases": {"minimal": "low"},
+        },
+    },
+}
 
 
 LLM_PROVIDERS: list[LLMProvider] = [
@@ -464,7 +483,13 @@ LLM_PROVIDERS: list[LLMProvider] = [
         display_name="MiniMax",
         description="International OpenAI-compatible endpoint",
         use="langchain_openai:ChatOpenAI",
-        models=["MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
+        models=[
+            "MiniMax-M3",
+            "MiniMax-M3.1-Flash",
+            "MiniMax-M4",
+            "MiniMax-M2.7",
+            "MiniMax-M2.7-highspeed",
+        ],
         default_model="MiniMax-M3",
         env_var="MINIMAX_API_KEY",
         package="langchain-openai",
@@ -477,6 +502,7 @@ LLM_PROVIDERS: list[LLMProvider] = [
             "supports_vision": True,
             "supports_thinking": True,
         },
+        model_config_overrides={"MiniMax-M4": _MINIMAX_M4_CONFIG},
         model_vision_overrides={
             "MiniMax-M2.7": False,
             "MiniMax-M2.7-highspeed": False,
@@ -487,7 +513,13 @@ LLM_PROVIDERS: list[LLMProvider] = [
         display_name="MiniMax CN",
         description="China OpenAI-compatible endpoint",
         use="langchain_openai:ChatOpenAI",
-        models=["MiniMax-M3", "MiniMax-M3.1-Flash", "MiniMax-M2.7", "MiniMax-M2.7-highspeed"],
+        models=[
+            "MiniMax-M3",
+            "MiniMax-M3.1-Flash",
+            "MiniMax-M4",
+            "MiniMax-M2.7",
+            "MiniMax-M2.7-highspeed",
+        ],
         default_model="MiniMax-M3",
         env_var="MINIMAX_API_KEY",
         package="langchain-openai",
@@ -500,6 +532,7 @@ LLM_PROVIDERS: list[LLMProvider] = [
             "supports_vision": True,
             "supports_thinking": True,
         },
+        model_config_overrides={"MiniMax-M4": _MINIMAX_M4_CONFIG},
         model_vision_overrides={
             "MiniMax-M2.7": False,
             "MiniMax-M2.7-highspeed": False,

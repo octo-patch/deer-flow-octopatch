@@ -170,6 +170,34 @@ class TestProviders:
         background = resolve_reasoning_request(contract, thinking_enabled=False, reasoning_effort=None)
         assert background.reasoning_effort == "high"
 
+    @pytest.mark.parametrize("wizard_id,managed_id", [("minimax", "minimax"), ("minimax_cn", "minimax-cn")])
+    def test_minimax_m4_wizard_and_managed_profiles_agree(self, wizard_id, managed_id):
+        from deerflow.config.managed_model_providers import resolve_preset_model
+        from deerflow.config.model_config import ModelConfig
+
+        provider = next(p for p in LLM_PROVIDERS if p.name == wizard_id)
+        assert "MiniMax-M4" in provider.models
+        assert provider.default_model == "MiniMax-M3"
+        generated = build_minimal_config(
+            provider_use=provider.use,
+            model_name="MiniMax-M4",
+            display_name=provider.display_name,
+            api_key_field=provider.api_key_field,
+            env_var=provider.env_var,
+            extra_model_config=provider.extra_config_for("MiniMax-M4"),
+        )
+        wizard = ModelConfig(**yaml.safe_load(generated)["models"][0])
+        managed = ModelConfig(name="m4", model="MiniMax-M4", **resolve_preset_model(managed_id, "MiniMax-M4", "test-key"))
+        for profile in (wizard, managed):
+            assert profile.use == "deerflow.models.patched_minimax:PatchedChatMiniMax"
+            assert profile.context_window == 1_000_000
+            assert profile.supports_vision
+            assert profile.reasoning.thinking == "required"
+            assert profile.reasoning.history == "preserve"
+            assert profile.reasoning.effort.values == ["low", "medium", "high", "xhigh", "max"]
+            assert profile.reasoning.effort.default == "max"
+        assert wizard.reasoning == managed.reasoning
+
     def test_minimax_vision_is_per_model(self):
         """M3 supports vision; M2.7 variants are text-only.
 

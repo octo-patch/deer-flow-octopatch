@@ -317,6 +317,8 @@ models:
     supports_vision: true
 ```
 
+Both MiniMax setup presets and managed profiles accept `MiniMax-M4`. It has a 1,000,000-token context window, supports images and tools, and allows up to 262,144 output tokens per request. The reasoning-effort selector offers `low`, `medium`, `high`, `xhigh`, and the default `max`. Set `max_tokens` to the output budget you want to use.
+
 If your OpenRouter key lives in a different environment variable name, point `api_key` at that variable explicitly (for example `api_key: $OPENROUTER_API_KEY`).
 
 **Thinking Models**:

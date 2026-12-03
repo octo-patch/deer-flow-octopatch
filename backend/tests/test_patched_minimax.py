@@ -1,4 +1,4 @@
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage, ToolMessage
 
 from deerflow.models.patched_minimax import PatchedChatMiniMax
 
@@ -10,6 +10,17 @@ def _make_model(**kwargs) -> PatchedChatMiniMax:
         base_url="https://example.com/v1",
         **kwargs,
     )
+
+
+def test_m4_tool_followup_replays_the_reasoning_returned_by_minimax():
+    model = PatchedChatMiniMax(model="MiniMax-M4", api_key="test-key")
+    call = {"id": "color-1", "name": "lookup_color", "args": {"slot": 23}}
+    assistant = AIMessage(content="", tool_calls=[call], additional_kwargs={"reasoning_content": "The requested slot is 23."})
+
+    payload = model._get_request_payload([HumanMessage(content="Find the color"), assistant, ToolMessage(content="cobalt", tool_call_id="color-1")])
+
+    assert payload["messages"][1]["reasoning_content"] == "The requested slot is 23."
+    assert payload["messages"][1]["tool_calls"][0]["id"] == payload["messages"][2]["tool_call_id"]
 
 
 def test_get_request_payload_preserves_thinking_and_forces_reasoning_split():

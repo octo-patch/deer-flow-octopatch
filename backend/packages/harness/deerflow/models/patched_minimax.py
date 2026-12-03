@@ -26,6 +26,7 @@ from langchain_openai.chat_models.base import (
     _create_usage_metadata,
 )
 
+from deerflow.models.assistant_payload_replay import restore_assistant_payloads, restore_reasoning_content
 from deerflow.models.openai_response import GuardedChatOpenAI
 
 _THINK_TAG_RE = re.compile(r"<think>\s*(.*?)\s*</think>", re.DOTALL)
@@ -131,6 +132,8 @@ class PatchedChatMiniMax(GuardedChatOpenAI):
             }
         else:
             payload["extra_body"] = {"reasoning_split": True}
+        if self.model_name == "MiniMax-M4":
+            restore_assistant_payloads(payload.get("messages", []), self._convert_input(input_).to_messages(), restore_reasoning_content)
         self._strip_user_message_names(payload)
         return payload
 
